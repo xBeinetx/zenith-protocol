@@ -1,0 +1,40 @@
+name: Build and deploy
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: true
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - name: Build game
+        run: |
+          mkdir game
+          unzip -q "$(ls *.zip | head -1)" -d game
+          cd game
+          npm ci || npm install
+          npx vite build --base=./
+      - name: Add PWA files
+        run: |
+          cp manifest.webmanifest sw.js icon-192.png icon-512.png maskable-512.png apple-touch-icon.png game/dist/
+          python3 inject.py game/dist/index.html
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: game/dist
+      - id: deployment
+        uses: actions/deploy-pages@v4
